@@ -1,0 +1,429 @@
+import React, { useState, useEffect } from 'react';
+import { Upload, Mail, FileText, Briefcase, Play, Pause, Trash2, Download, CheckCircle, Clock, XCircle, AlertCircle, Eye } from 'lucide-react';
+
+const JobApplicationSystem = () => {
+  const [activeTab, setActiveTab] = useState('documents');
+  const [documents, setDocuments] = useState([]);
+  const [emailConnected, setEmailConnected] = useState(false);
+  const [emailProvider, setEmailProvider] = useState(null);
+  const [automationActive, setAutomationActive] = useState(false);
+  const [applications, setApplications] = useState([]);
+  const [profile, setProfile] = useState(null);
+  const [dailyLimit, setDailyLimit] = useState(5);
+  const [appliedToday, setAppliedToday] = useState(0);
+
+  // Simulate document upload
+  const handleFileUpload = (e) => {
+    const files = Array.from(e.target.files);
+    const newDocs = files.map((file, idx) => ({
+      id: Date.now() + idx,
+      name: file.name,
+      type: file.type,
+      size: file.size,
+      uploadedAt: new Date().toISOString(),
+      status: 'processing'
+    }));
+    
+    setDocuments([...documents, ...newDocs]);
+    
+    // Simulate processing
+    setTimeout(() => {
+      setDocuments(prev => prev.map(doc => 
+        newDocs.find(d => d.id === doc.id) ? {...doc, status: 'ready'} : doc
+      ));
+      
+      // Generate profile if first upload
+      if (!profile && documents.length === 0) {
+        setProfile({
+          professions: ['Project Manager', 'Development Coordinator'],
+          skills: ['Project Management', 'Budget Management', 'Stakeholder Engagement', 'M&E'],
+          experienceYears: 5,
+          sectors: ['NGO', 'International Development'],
+          seniority: 'Mid-level'
+        });
+      }
+    }, 2000);
+  };
+
+  const removeDocument = (id) => {
+    setDocuments(documents.filter(doc => doc.id !== id));
+  };
+
+  const connectEmail = (provider) => {
+    setEmailProvider(provider);
+    setEmailConnected(true);
+  };
+
+  const toggleAutomation = () => {
+    if (!emailConnected) {
+      alert('Please connect your email account first');
+      return;
+    }
+    if (documents.length === 0) {
+      alert('Please upload at least one document');
+      return;
+    }
+    setAutomationActive(!automationActive);
+  };
+
+  // Simulate job discovery and application
+  useEffect(() => {
+    if (automationActive && appliedToday < dailyLimit) {
+      const interval = setInterval(() => {
+        // Simulate finding a job every 30 seconds
+        const shouldApply = Math.random() > 0.5; // 50% chance job is relevant
+        
+        if (shouldApply && appliedToday < dailyLimit) {
+          const newApp = {
+            id: Date.now(),
+            organization: ['UNICEF', 'WFP', 'Save the Children', 'Mercy Corps', 'IRC'][Math.floor(Math.random() * 5)],
+            jobTitle: ['Project Manager', 'Program Coordinator', 'M&E Officer', 'Field Officer'][Math.floor(Math.random() * 4)],
+            email: 'recruitment@organization.org',
+            appliedAt: new Date().toISOString(),
+            status: 'sent',
+            attachments: documents.slice(0, 2).map(d => d.name)
+          };
+          
+          setApplications(prev => [newApp, ...prev]);
+          setAppliedToday(prev => prev + 1);
+        }
+      }, 30000); // Check every 30 seconds
+
+      return () => clearInterval(interval);
+    }
+  }, [automationActive, appliedToday, dailyLimit, documents]);
+
+  const exportToExcel = () => {
+    const csv = applications.map(app => 
+      `${app.organization},${app.jobTitle},${app.email},${new Date(app.appliedAt).toLocaleDateString()},${app.status}`
+    ).join('\n');
+    
+    const blob = new Blob([`Organization,Job Title,Email,Date Applied,Status\n${csv}`], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'job_applications.csv';
+    a.click();
+  };
+
+  const getStatusIcon = (status) => {
+    switch(status) {
+      case 'sent': return <Clock className="w-4 h-4 text-blue-600" />;
+      case 'replied': return <Mail className="w-4 h-4 text-green-600" />;
+      case 'interview': return <CheckCircle className="w-4 h-4 text-purple-600" />;
+      case 'rejected': return <XCircle className="w-4 h-4 text-red-600" />;
+      default: return <Clock className="w-4 h-4 text-gray-600" />;
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
+      {/* Header */}
+      <div className="bg-white border-b shadow-sm">
+        <div className="max-w-7xl mx-auto px-6 py-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl font-bold text-slate-900">Job Application Assistant</h1>
+              <p className="text-sm text-slate-600">Automated job search for South Sudan opportunities</p>
+            </div>
+            <div className="flex items-center gap-4">
+              <div className="text-right">
+                <div className="text-sm text-slate-600">Applied Today</div>
+                <div className="text-2xl font-bold text-blue-600">{appliedToday}/{dailyLimit}</div>
+              </div>
+              <button
+                onClick={toggleAutomation}
+                className={`px-6 py-3 rounded-lg font-semibold flex items-center gap-2 transition-all ${
+                  automationActive 
+                    ? 'bg-red-500 hover:bg-red-600 text-white' 
+                    : 'bg-green-500 hover:bg-green-600 text-white'
+                }`}
+              >
+                {automationActive ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5" />}
+                {automationActive ? 'Pause' : 'Start'} Automation
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Navigation */}
+      <div className="max-w-7xl mx-auto px-6 py-4">
+        <div className="flex gap-2 border-b">
+          {['documents', 'email', 'profile', 'applications'].map(tab => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`px-6 py-3 font-semibold capitalize transition-all ${
+                activeTab === tab 
+                  ? 'border-b-2 border-blue-600 text-blue-600' 
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {tab === 'documents' && <FileText className="w-4 h-4 inline mr-2" />}
+              {tab === 'email' && <Mail className="w-4 h-4 inline mr-2" />}
+              {tab === 'profile' && <Eye className="w-4 h-4 inline mr-2" />}
+              {tab === 'applications' && <Briefcase className="w-4 h-4 inline mr-2" />}
+              {tab}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Content */}
+      <div className="max-w-7xl mx-auto px-6 py-6">
+        {activeTab === 'documents' && (
+          <div className="space-y-6">
+            <div className="bg-white rounded-xl shadow-sm p-6">
+              <h2 className="text-xl font-bold text-slate-900 mb-4">Upload Documents</h2>
+              <p className="text-slate-600 mb-6">Upload your CV, certificates, cover letters, and any other relevant documents. The system will analyze them automatically.</p>
+              
+              <label className="border-2 border-dashed border-slate-300 rounded-lg p-12 flex flex-col items-center justify-center cursor-pointer hover:border-blue-400 hover:bg-blue-50 transition-all">
+                <Upload className="w-12 h-12 text-slate-400 mb-4" />
+                <span className="text-slate-700 font-semibold">Click to upload documents</span>
+                <span className="text-sm text-slate-500 mt-2">PDF, DOCX, Images supported</span>
+                <input 
+                  type="file" 
+                  multiple 
+                  className="hidden" 
+                  onChange={handleFileUpload}
+                  accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                />
+              </label>
+            </div>
+
+            {documents.length > 0 && (
+              <div className="bg-white rounded-xl shadow-sm p-6">
+                <h3 className="text-lg font-bold text-slate-900 mb-4">Your Documents ({documents.length})</h3>
+                <div className="space-y-3">
+                  {documents.map(doc => (
+                    <div key={doc.id} className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                      <div className="flex items-center gap-3">
+                        <FileText className="w-5 h-5 text-blue-600" />
+                        <div>
+                          <div className="font-semibold text-slate-900">{doc.name}</div>
+                          <div className="text-sm text-slate-600">
+                            {doc.status === 'processing' ? 'Processing...' : 'Ready'}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => removeDocument(doc.id)}
+                        className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                      >
+                        <Trash2 className="w-5 h-5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'email' && (
+          <div className="bg-white rounded-xl shadow-sm p-6">
+            <h2 className="text-xl font-bold text-slate-900 mb-4">Connect Email Account</h2>
+            <p className="text-slate-600 mb-6">Connect your email to send applications automatically. We only request send permissions.</p>
+            
+            {!emailConnected ? (
+              <div className="space-y-4">
+                <button
+                  onClick={() => connectEmail('gmail')}
+                  className="w-full p-4 border-2 border-slate-200 rounded-lg hover:border-blue-400 hover:bg-blue-50 transition-all flex items-center justify-between"
+                >
+                  <div className="flex items-center gap-3">
+                    <Mail className="w-6 h-6 text-red-500" />
+                    <div className="text-left">
+                      <div className="font-semibold text-slate-900">Gmail</div>
+                      <div className="text-sm text-slate-600">Connect your Google account</div>
+                    </div>
+                  </div>
+                  <span className="text-blue-600 font-semibold">Connect →</span>
+                </button>
+                
+                <button
+                  onClick={() => connectEmail('outlook')}
+                  className="w-full p-4 border-2 border-slate-200 rounded-lg hover:border-blue-400 hover:bg-blue-50 transition-all flex items-center justify-between"
+                >
+                  <div className="flex items-center gap-3">
+                    <Mail className="w-6 h-6 text-blue-500" />
+                    <div className="text-left">
+                      <div className="font-semibold text-slate-900">Outlook</div>
+                      <div className="text-sm text-slate-600">Connect your Microsoft account</div>
+                    </div>
+                  </div>
+                  <span className="text-blue-600 font-semibold">Connect →</span>
+                </button>
+              </div>
+            ) : (
+              <div className="p-6 bg-green-50 border-2 border-green-200 rounded-lg">
+                <div className="flex items-center gap-3 mb-4">
+                  <CheckCircle className="w-6 h-6 text-green-600" />
+                  <div>
+                    <div className="font-semibold text-green-900">Email Connected</div>
+                    <div className="text-sm text-green-700">Using {emailProvider}</div>
+                  </div>
+                </div>
+                
+                <div className="mt-6">
+                  <label className="block text-sm font-semibold text-slate-900 mb-2">
+                    Daily Application Limit
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="15"
+                    value={dailyLimit}
+                    onChange={(e) => setDailyLimit(parseInt(e.target.value))}
+                    className="w-full px-4 py-2 border border-slate-300 rounded-lg"
+                  />
+                  <p className="text-sm text-slate-600 mt-2">Recommended: 5-10 per day to avoid email provider limits</p>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'profile' && (
+          <div className="bg-white rounded-xl shadow-sm p-6">
+            <h2 className="text-xl font-bold text-slate-900 mb-4">Your Professional Profile</h2>
+            
+            {profile ? (
+              <div className="space-y-6">
+                <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                  <AlertCircle className="w-5 h-5 text-blue-600 inline mr-2" />
+                  <span className="text-sm text-blue-900">Auto-generated from your uploaded documents</span>
+                </div>
+                
+                <div>
+                  <h3 className="font-semibold text-slate-900 mb-2">Professions</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {profile.professions.map((p, i) => (
+                      <span key={i} className="px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-sm font-semibold">
+                        {p}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                
+                <div>
+                  <h3 className="font-semibold text-slate-900 mb-2">Key Skills</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {profile.skills.map((s, i) => (
+                      <span key={i} className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm">
+                        {s}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                
+                <div className="grid grid-cols-3 gap-4">
+                  <div className="p-4 bg-slate-50 rounded-lg">
+                    <div className="text-sm text-slate-600">Experience</div>
+                    <div className="text-2xl font-bold text-slate-900">{profile.experienceYears} years</div>
+                  </div>
+                  <div className="p-4 bg-slate-50 rounded-lg">
+                    <div className="text-sm text-slate-600">Sectors</div>
+                    <div className="text-lg font-bold text-slate-900">{profile.sectors.join(', ')}</div>
+                  </div>
+                  <div className="p-4 bg-slate-50 rounded-lg">
+                    <div className="text-sm text-slate-600">Level</div>
+                    <div className="text-lg font-bold text-slate-900">{profile.seniority}</div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="text-center py-12">
+                <Eye className="w-12 h-12 text-slate-300 mx-auto mb-4" />
+                <p className="text-slate-600">Upload documents to generate your professional profile</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'applications' && (
+          <div className="space-y-6">
+            <div className="bg-white rounded-xl shadow-sm p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-xl font-bold text-slate-900">Application Tracker</h2>
+                {applications.length > 0 && (
+                  <button
+                    onClick={exportToExcel}
+                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center gap-2"
+                  >
+                    <Download className="w-4 h-4" />
+                    Export to Excel
+                  </button>
+                )}
+              </div>
+              
+              {applications.length === 0 ? (
+                <div className="text-center py-12">
+                  <Briefcase className="w-12 h-12 text-slate-300 mx-auto mb-4" />
+                  <p className="text-slate-600">No applications yet. Start automation to begin applying.</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {applications.map(app => (
+                    <div key={app.id} className="p-4 border border-slate-200 rounded-lg hover:shadow-md transition-all">
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-2">
+                            {getStatusIcon(app.status)}
+                            <h3 className="font-semibold text-slate-900">{app.jobTitle}</h3>
+                          </div>
+                          <div className="text-sm text-slate-600 space-y-1">
+                            <div>📍 {app.organization}</div>
+                            <div>✉️ {app.email}</div>
+                            <div>📅 {new Date(app.appliedAt).toLocaleDateString()} at {new Date(app.appliedAt).toLocaleTimeString()}</div>
+                            <div>📎 Attachments: {app.attachments.join(', ')}</div>
+                          </div>
+                        </div>
+                        <div className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm font-semibold capitalize">
+                          {app.status}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {applications.length > 0 && (
+              <div className="bg-white rounded-xl shadow-sm p-6">
+                <h3 className="font-bold text-slate-900 mb-4">Statistics</h3>
+                <div className="grid grid-cols-4 gap-4">
+                  <div className="p-4 bg-blue-50 rounded-lg text-center">
+                    <div className="text-3xl font-bold text-blue-600">{applications.length}</div>
+                    <div className="text-sm text-blue-700 mt-1">Total Sent</div>
+                  </div>
+                  <div className="p-4 bg-green-50 rounded-lg text-center">
+                    <div className="text-3xl font-bold text-green-600">
+                      {applications.filter(a => a.status === 'replied').length}
+                    </div>
+                    <div className="text-sm text-green-700 mt-1">Replies</div>
+                  </div>
+                  <div className="p-4 bg-purple-50 rounded-lg text-center">
+                    <div className="text-3xl font-bold text-purple-600">
+                      {applications.filter(a => a.status === 'interview').length}
+                    </div>
+                    <div className="text-sm text-purple-700 mt-1">Interviews</div>
+                  </div>
+                  <div className="p-4 bg-slate-50 rounded-lg text-center">
+                    <div className="text-3xl font-bold text-slate-600">
+                      {applications.length > 0 ? Math.round((applications.filter(a => a.status === 'replied').length / applications.length) * 100) : 0}%
+                    </div>
+                    <div className="text-sm text-slate-700 mt-1">Response Rate</div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default JobApplicationSystem;
